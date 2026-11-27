@@ -122,7 +122,27 @@ input[type=text],input[type=password],input[type=search],input:not([type]){width
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+// Загрузка PeerJS: сначала локальный файл, затем разные CDN (если один заблокирован — берём следующий)
+window.peerReady = (async () => {
+  const srcs = ['peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://fastly.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://gcore.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js',
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  for (const s of srcs) {
+    if (window.Peer) return true;
+    await new Promise(r => {
+      const e = document.createElement('script'); e.src = s;
+      const t = setTimeout(r, 8000);
+      e.onload = e.onerror = () => { clearTimeout(t); r(); };
+      document.head.append(e);
+    });
+  }
+  return !!window.Peer;
+})();
+</script>
 <script>
 'use strict';
 /* ============ КОНФИГ ============ */
@@ -262,7 +282,8 @@ async function showAuth(startRegister) {
   }
 }
 
-function connectPeer(uin) {
+async function connectPeer(uin) {
+  if (!(await window.peerReady)) throw new Error('Не загрузилась библиотека P2P (PeerJS). Проверьте интернет/VPN или положите файл peerjs.min.js рядом с index.html (см. README)');
   return new Promise((res, rej) => {
     const p = new Peer(PID(uin), {config: {iceServers: ICE}});
     const t = setTimeout(() => { p.destroy(); rej(Object.assign(new Error('Нет связи с сервером сигнализации (проверьте интернет)'), {type: 'timeout'})); }, 15000);

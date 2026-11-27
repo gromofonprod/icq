@@ -1,0 +1,13 @@
+{
+  "name": "UIN P2P",
+  "short_name": "UIN P2P",
+  "description": "Децентрализованный мессенджер: личные и групповые чаты, файлы, голосовые, видеозвонки",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101512",
+  "theme_color": "#1f8f4e",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f8f4e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>UIN P2P</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--tx:#17211b;--mut:#6b7a71;--acc:#1f8f4e;--me:#d9f5e3;--bd:#e1e7e3;--red:#d64545}
+@media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#1a211d;--tx:#e8efe9;--mut:#8a9a90;--acc:#2fb866;--me:#1f4a31;--bd:#28322c;--red:#ef6b6b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.hidden{display:none!important}
+.center{align-items:center;justify-content:center;padding:20px}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--acc);color:#fff}
+.bar .grow{flex:1;min-width:0}
+.bar small{display:block;opacity:.85;font-size:12px}
+.ib{background:none;border:0;color:inherit;font-size:22px;padding:6px 10px;cursor:pointer;border-radius:10px}
+.inp .ib{color:var(--tx)}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;display:inline-block}
+.dot.on{background:#7dffaa;box-shadow:0 0 6px #7dffaa}
+#list{flex:1;overflow:auto}
+.sec{padding:8px 14px;color:var(--mut);font-size:13px;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--bd);cursor:pointer}
+.av{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;position:relative;flex:none}
+.av i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#aaa;border:2px solid var(--card)}
+.av i.on{background:#2fd16b}
+.rb{flex:1;min-width:0}
+.rb b,.rb span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb span{color:var(--mut);font-size:14px}
+.badge{background:var(--red);color:#fff;border-radius:12px;padding:1px 8px;font-size:13px}
+.fabs{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.fab{width:56px;height:56px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:26px;box-shadow:0 3px 10px #0004}
+.fab.sm{width:44px;height:44px;font-size:20px}
+#msgs{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:82%;padding:7px 10px;border-radius:14px;background:var(--card);border:1px solid var(--bd);word-wrap:break-word}
+.b.me{align-self:flex-end;background:var(--me);border-color:transparent}
+.b .who{font-size:12px;color:var(--acc);font-weight:600}
+.b .t{white-space:pre-wrap}
+.b .ft{font-size:11px;color:var(--mut);text-align:right;margin-top:2px}
+.b img,.b video{max-width:100%;max-height:300px;border-radius:8px;display:block}
+.b audio{max-width:100%}
+.inp{display:flex;align-items:flex-end;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--bd)}
+.inp textarea{flex:1;resize:none;max-height:120px;border:1px solid var(--bd);border-radius:18px;padding:9px 14px;font:inherit;background:var(--bg);color:var(--tx);outline:none}
+.send{color:var(--acc)!important}
+.rec{color:var(--red)!important;animation:p 1s infinite}
+@keyframes p{50%{opacity:.4}}
+#banner{padding:6px 12px;background:var(--card);border-bottom:1px solid var(--bd);font-size:14px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#banner:empty{display:none}
+.card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.card h1{margin:0;font-size:22px}
+input[type=text],input[type=password],input[type=search],input:not([type]){width:100%;padding:12px;border:1px solid var(--bd);border-radius:10px;font:inherit;background:var(--bg);color:var(--tx)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:600;cursor:pointer}
+.btn.sec2{background:none;color:var(--acc);border:1px solid var(--acc)}
+.btn.red{background:var(--red)}
+.btn.sm{padding:5px 12px;font-size:14px}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;cursor:pointer}
+.mut{color:var(--mut);font-size:14px;margin:0}
+.err{color:var(--red);font-size:14px;min-height:18px}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet{width:100%;max-width:520px;max-height:85%;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.sh-t{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px}
+.sh-t .ib{color:var(--tx)}
+.chk{display:flex;gap:10px;align-items:center;padding:6px 0}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all}
+#call{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+#rv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#lv{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:100px;height:140px;object-fit:cover;border-radius:10px;background:#222;z-index:2}
+#cinfo{position:relative;z-index:2;font-size:20px;text-shadow:0 1px 6px #000;margin-bottom:auto;margin-top:80px}
+.cbtns{position:relative;z-index:2;display:flex;gap:18px;margin-bottom:calc(36px + env(safe-area-inset-bottom))}
+.cb{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:#fff3;color:#fff}
+.cb.r{background:#e53935}.cb.g{background:#2e9e56}.cb.off{background:#fff;color:#000}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;z-index:99;max-width:90%;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="auth" class="screen center"></div>
+
+<div id="main" class="screen hidden">
+  <header class="bar">
+    <div class="grow"><b id="mnick"></b><small id="muin"></small></div>
+    <span id="dot" class="dot" title="Связь с сетью"></span>
+    <button id="bSet" class="ib">⚙</button>
+  </header>
+  <div id="list"></div>
+  <div class="fabs">
+    <button id="bGrp" class="fab sm" title="Новая группа">👥</button>
+    <button id="bAdd" class="fab" title="Добавить контакт">＋</button>
+  </div>
+</div>
+
+<div id="chat" class="screen hidden">
+  <header class="bar">
+    <button id="bBack" class="ib">←</button>
+    <div class="grow" id="ctitle" style="cursor:pointer"></div>
+    <button id="bAudio" class="ib">📞</button>
+    <button id="bVideo" class="ib">🎥</button>
+  </header>
+  <div id="banner"></div>
+  <div id="msgs"></div>
+  <div class="inp">
+    <button id="bAtt" class="ib">📎</button>
+    <textarea id="txt" rows="1" placeholder="Сообщение"></textarea>
+    <button id="bMic" class="ib">🎤</button>
+    <button id="bSend" class="ib send">➤</button>
+  </div>
+  <input type="file" id="file" multiple hidden>
+</div>
+
+<div id="call" class="hidden">
+  <video id="rv" autoplay playsinline></video>
+  <video id="lv" autoplay playsinline muted></video>
+  <div id="cinfo"></div>
+  <div class="cbtns" id="cbtns"></div>
+</div>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+/* ============ КОНФИГ ============ */
+const PREFIX = 'uinp2p-';
+// STUN/TURN нужны только чтобы телефоны «нашли» друг друга через NAT. Трафик внутри зашифрован.
+const ICE = [
+  {urls: 'stun:stun.l.google.com:19302'},
+  {urls: 'stun:stun1.l.google.com:19302'},
+  {urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
+   username: 'openrelayproject', credential: 'openrelayproject'}
+];
+const CHUNK = 6 * 1024, MAX_FILE = 10 * 1024 * 1024;
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+
+/* ============ УТИЛИТЫ ============ */
+const $ = s => document.querySelector(s);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+const PID = u => PREFIX + u;
+const uinOf = id => { const m = /^uinp2p-(\d{9})$/.exec(id || ''); return m ? +m[1] : null; };
+const h = (t, a, ...c) => {
+  const e = document.createElement(t);
+  for (const [k, v] of Object.entries(a || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const x of c.flat()) if (x != null && x !== false) e.append(x.nodeType ? x : document.createTextNode(String(x)));
+  return e;
+};
+let toastT;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 3200); }
+const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/* ============ ХРАНИЛИЩЕ (IndexedDB) ============ */
+const DB = (() => {
+  let db;
+  const open = () => new Promise((res, rej) => {
+    const r = indexedDB.open('uinp2p', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('kv');
+      d.createObjectStore('contacts', {keyPath: 'uin'});
+      d.createObjectStore('groups', {keyPath: 'gid'});
+      d.createObjectStore('msgs', {keyPath: 'id'}).createIndex('chat', 'chat');
+    };
+    r.onsuccess = () => { db = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+  const tx = (s, mode, fn) => new Promise((res, rej) => {
+    const t = db.transaction(s, mode); const rq = fn(t.objectStore(s));
+    t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+  return {
+    open,
+    get: (s, k) => tx(s, 'readonly', st => st.get(k)),
+    put: (s, v, k) => tx(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
+    del: (s, k) => tx(s, 'readwrite', st => st.delete(k)),
+    all: s => tx(s, 'readonly', st => st.getAll()),
+    byChat: c => tx('msgs', 'readonly', st => st.index('chat').getAll(c)),
+    wipe: () => new Promise(r => { db.close(); const q = indexedDB.deleteDatabase('uinp2p'); q.onsuccess = q.onerror = q.onblocked = () => r(); })
+  };
+})();
+
+/* ============ КРИПТО ============ */
+const ECDH = {name: 'ECDH', namedCurve: 'P-256'};
+async function vaultKey(pw, salt) {
+  const km = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256'}, km, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function aesEnc(key, bytes) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return {iv: b64(iv), ct: b64(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, bytes))};
+}
+async function aesDec(key, o) { return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(o.iv)}, key, unb64(o.ct))); }
+const importPriv = jwk => crypto.subtle.importKey('jwk', jwk, ECDH, false, ['deriveKey']);
+async function sharedKey(pubJwk) {
+  const pub = await crypto.subtle.importKey('jwk', pubJwk, ECDH, false, []);
+  return crypto.subtle.deriveKey({name: 'ECDH', public: pub}, me.priv, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function fp(jwk) {
+  const d = await crypto.subtle.digest('SHA-256', enc.encode(jwk.x + '.' + jwk.y));
+  return [...new Uint8Array(d)].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join('').match(/.{4}/g).join(' ');
+}
+
+/* ============ СОСТОЯНИЕ ============ */
+let me = null, peer = null, cur = null, meta = {};
+const links = new Map(), contacts = new Map(), groups = new Map();
+const dialing = new Map(), manual = new Set(), inflight = new Set(), flushing = new Set();
+let objUrls = [];
+
+/* ============ ЗАПУСК И АВТОРИЗАЦИЯ ============ */
+(async () => {
+  await DB.open();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  showAuth();
+})();
+
+async function showAuth(startRegister) {
+  const prof = await DB.get('kv', 'profile');
+  const box = $('#auth'); box.classList.remove('hidden'); box.replaceChildren();
+  $('#main').classList.add('hidden'); $('#chat').classList.add('hidden');
+  const err = h('div', {class: 'err'});
+  if (prof && !startRegister) {
+    const pw = h('input', {type: 'password', placeholder: 'Пароль', autocomplete: 'current-password'});
+    const go = async () => {
+      err.textContent = ''; try { Notification && Notification.requestPermission && Notification.requestPermission(); } catch {}
+      try { await login(prof, pw.value, t => err.textContent = t); } catch (e) { err.textContent = e.message || String(e); }
+    };
+    pw.addEventListener('keydown', e => e.key === 'Enter' && go());
+    box.append(h('div', {class: 'card'},
+      h('h1', {}, 'UIN P2P'),
+      h('p', {class: 'mut'}, prof.nick + ' · UIN ' + prof.uin),
+      pw, err, h('button', {class: 'btn', onclick: go}, 'Войти'),
+      h('button', {class: 'link', onclick: () => { if (confirm('Все данные на этом устройстве (аккаунт, ключи, переписка) будут удалены. Продолжить?')) wipeAll(true); }}, 'Новый аккаунт (удалит текущий)')));
+  } else {
+    const nick = h('input', {type: 'text', placeholder: 'Ник', maxlength: 30});
+    const p1 = h('input', {type: 'password', placeholder: 'Пароль (мин. 6 символов)', autocomplete: 'new-password'});
+    const p2 = h('input', {type: 'password', placeholder: 'Повторите пароль', autocomplete: 'new-password'});
+    const go = async () => {
+      err.textContent = '';
+      if (!nick.value.trim()) return err.textContent = 'Введите ник';
+      if (p1.value.length < 6) return err.textContent = 'Пароль слишком короткий';
+      if (p1.value !== p2.value) return err.textContent = 'Пароли не совпадают';
+      try { Notification && Notification.requestPermission && Notification.requestPermission(); } catch {}
+      err.textContent = 'Создаём аккаунт…';
+      try { await register(nick.value.trim(), p1.value); } catch (e) { err.textContent = e.message || String(e); }
+    };
+    box.append(h('div', {class: 'card'},
+      h('h1', {}, 'Регистрация'),
+      h('p', {class: 'mut'}, 'Аккаунт создаётся и хранится только на этом устройстве. Пароль восстановить нельзя.'),
+      nick, p1, p2, err, h('button', {class: 'btn', onclick: go}, 'Создать UIN'),
+      prof && h('button', {class: 'link', onclick: () => showAuth()}, 'Назад ко входу')));
+  }
+}
+
+function connectPeer(uin) {
+  return new Promise((res, rej) => {
+    const p = new Peer(PID(uin), {config: {iceServers: ICE}});
+    const t = setTimeout(() => { p.destroy(); rej(Object.assign(new Error('Нет связи с сервером сигнализации (проверьте интернет)'), {type: 'timeout'})); }, 15000);
+    const onErr = e => { clearTimeout(t); try { p.destroy(); } catch {} rej(e); };
+    p.once('error', onErr);
+    p.once('open', () => { clearTimeout(t); p.off('error', onErr); res(p); });
+  });
+}
+
+async function register(nick, pw) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const vk = await vaultKey(pw, salt);
+  const kp = await crypto.subtle.generateKey(ECDH, true, ['deriveKey']);
+  const priv = await crypto.subtle.exportKey('jwk', kp.privateKey), pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  let p = null, uin;
+  for (let i = 0; i < 8 && !p; i++) {
+    uin = 100000000 + Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * 900000000);
+    try { p = await connectPeer(uin); } catch (e) { if (e.type !== 'unavailable-id') throw e; }
+  }
+  if (!p) throw new Error('Не удалось получить свободный UIN, попробуйте ещё раз');
+  const profile = {uin, nick, salt: b64(salt), encPriv: await aesEnc(vk, enc.encode(JSON.stringify(priv))), pub, device: crypto.randomUUID(), created: Date.now()};
+  await DB.put('kv', profile, 'profile');
+  await enterApp(profile, await importPriv(priv), vk, p);
+}
+
+async function login(prof, pw, say) {
+  const vk = await vaultKey(pw, unb64(prof.salt));
+  let priv;
+  try { priv = JSON.parse(dec.decode(await aesDec(vk, prof.encPriv))); } catch { throw new Error('Неверный пароль'); }
+  let p = null;
+  for (let i = 0; i < 5 && !p; i++) {
+    try { say('Подключаемся…'); p = await connectPeer(prof.uin); }
+    catch (e) {
+      if (e.type === 'unavailable-id' && i < 4) { say('UIN ещё занят прошлой сессией, ждём…'); await sleep(3000); }
+      else if (e.type === 'unavailable-id') throw new Error('Этот UIN уже онлайн (другая вкладка/устройство)');
+      else throw e;
+    }
+  }
+  await enterApp(prof, await importPriv(priv), vk, p);
+}
+
+async function enterApp(prof, priv, vk, p) {
+  me = {uin: prof.uin, nick: prof.nick, pub: prof.pub, priv, vk, fp: await fp(prof.pub)};
+  peer = p;
+  contacts.clear(); groups.clear();
+  (await DB.all('contacts')).forEach(c => contacts.set(c.uin, c));
+  (await DB.all('groups')).forEach(g => groups.set(g.gid, g));
+  meta = (await DB.get('kv', 'meta')) || {};
+  peer.on('connection', setupConn);
+  peer.on('call', onCall);
+  peer.on('open', renderStatus);
+  peer.on('disconnected', () => { renderStatus(); setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000); });
+  peer.on('error', e => {
+    if (e.type === 'peer-unavailable') {
+      const u = uinOf((/uinp2p-\d{9}/.exec(e.message || '') || [])[0]);
+      if (u && manual.has(u)) { manual.delete(u); toast('UIN ' + u + ' сейчас не в сети'); }
+      return;
+    }
+    console.warn('peer', e.type, e.message);
+  });
+  $('#auth').classList.add('hidden'); $('#main').classList.remove('hidden');
+  $('#mnick').textContent = me.nick; $('#muin').textContent = 'UIN ' + me.uin;
+  renderAll();
+  contacts.forEach(c => c.status === 'ok' && connectTo(c.uin));
+  setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  window.addEventListener('online', tick);
+}
+function tick() {
+  if (!peer || peer.destroyed) return;
+  if (peer.disconnected) peer.reconnect();
+  contacts.forEach(c => c.status === 'ok' && connectTo(c.uin));
+}
+async function wipeAll(toRegister) { await DB.wipe(); if (toRegister) location.reload(); else location.reload(); }
+
+/* ============ P2P-СОЕДИНЕНИЯ ============ */
+function connectTo(u) {
+  if (!peer || peer.destroyed || peer.disconnected || u === me.uin || links.has(u)) return;
+  const t = dialing.get(u); if (t && Date.now() - t < 8000) return;
+  dialing.set(u, Date.now());
+  try { setupConn(peer.connect(PID(u), {reliable: true, serialization: 'json', metadata: {from: me.uin}})); } catch {}
+}
+
+function setupConn(conn) {
+  const uin = uinOf(conn.peer);
+  if (!uin || uin === me.uin) { conn.close(); return; }
+  const link = {conn, uin, ready: false, key: null, q: Promise.resolve(), files: {}, init: conn.metadata && conn.metadata.from};
+  const hello = () => { try { conn.send({t: 'hello', uin: me.uin, nick: me.nick, pub: me.pub}); } catch {} };
+  if (conn.open) hello(); else conn.on('open', hello);
+  conn.on('data', d => { link.q = link.q.then(() => onData(link, d)).catch(e => console.warn(e)); });
+  const gone = () => { if (links.get(uin) === link) { links.delete(uin); renderAll(); } };
+  conn.on('close', gone); conn.on('error', gone);
+}
+
+async function onData(link, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello' && !link.ready) return onHello(link, d);
+  if (!link.ready || !d.iv || !d.ct) return;
+  let p; try { p = JSON.parse(dec.decode(await aesDec(link.key, d))); } catch { return; }
+  await onPayload(link, p);
+}
+
+async function onHello(link, d) {
+  const uin = link.uin;
+  if (+d.uin !== uin || !d.pub || d.pub.kty !== 'EC' || d.pub.crv !== 'P-256') return link.conn.close();
+  const f = await fp(d.pub);
+  let c = contacts.get(uin);
+  if (c && c.status === 'blocked') return link.conn.close();
+  if (c && c.fp && c.fp !== f) { toast('⚠ У UIN ' + uin + ' другой ключ — соединение отклонено'); return link.conn.close(); }
+  link.key = await sharedKey(d.pub);
+  if (!c) c = {uin, nick: 'UIN ' + uin, status: 'request', added: Date.now()};
+  if (!c.fp) { c.fp = f; c.pub = d.pub; }
+  if (d.nick) c.nick = String(d.nick).slice(0, 40);
+  contacts.set(uin, c); await DB.put('contacts', c);
+  const old = links.get(uin);
+  if (old && old.ready && old.conn !== link.conn && old.conn.open) {
+    // Оставляем соединение, которое инициировал UIN с меньшим номером — на обеих сторонах решение совпадает
+    if (link.init !== Math.min(me.uin, uin)) { link.conn.close(); return; }
+    old.conn.close();
+  }
+  link.ready = true; links.set(uin, link);
+  renderAll(); flush(uin);
+}
+
+async function sendTo(uin, p) {
+  const l = links.get(uin);
+  if (!l || !l.ready || !l.conn.open) return false;
+  try { l.conn.send(await aesEnc(l.key, enc.encode(JSON.stringify(p)))); return true; } catch { return false; }
+}
+async function drain(uin) {
+  const dc = links.get(uin) && links.get(uin).conn.dataChannel;
+  while (dc && dc.bufferedAmount > 512 * 1024) await sleep(50);
+}
+
+/* ============ СООБЩЕНИЯ ============ */
+const recipients = chat => chat.startsWith('u:') ? [+chat.slice(2)] : (groups.get(chat.slice(2))?.members || []).filter(u => u !== me.uin);
+
+async function sendMessage(chat, body) {
+  const rc = recipients(chat);
+  const m = {id: uid(), chat, from: me.uin, ts: Date.now(), ...body, pending: rc.slice()};
+  await DB.put('msgs', m);
+  bump(chat, m.file ? '📎 ' + m.file.name : m.text, false);
+  renderChat(); renderList();
+  for (const u of rc) deliver(m, u);
+}
+
+async function deliver(m, uin) {
+  const k = m.id + '|' + uin;
+  const c = contacts.get(uin);
+  if (inflight.has(k) || !links.get(uin) || !c || c.status !== 'ok') return;
+  inflight.add(k);
+  try {
+    const gid = m.chat.startsWith('g:') ? m.chat.slice(2) : undefined;
+    if (!m.file) { await sendTo(uin, {t: 'm', id: m.id, gid, text: m.text, ts: m.ts}); return; }
+    const buf = new Uint8Array(await m.file.blob.arrayBuffer()), n = Math.ceil(buf.length / CHUNK);
+    if (!await sendTo(uin, {t: 'f', id: m.id, gid, name: m.file.name, mime: m.file.mime, size: buf.length, n, voice: !!m.file.voice, ts: m.ts})) return;
+    for (let i = 0; i < n; i++) {
+      await drain(uin);
+      if (!await sendTo(uin, {t: 'fc', id: m.id, i, d: b64(buf.subarray(i * CHUNK, (i + 1) * CHUNK))})) return;
+    }
+  } finally { inflight.delete(k); }
+}
+
+async function flush(uin) {
+  const c = contacts.get(uin);
+  if (!c || c.status !== 'ok' || flushing.has(uin)) return;
+  flushing.add(uin);
+  try {
+    for (const g of groups.values()) {
+      if (g.inv && g.inv.includes(uin) && await sendTo(uin, {t: 'gi', gid: g.gid, name: g.name, members: g.members})) {
+        g.inv = g.inv.filter(x => x !== uin); await DB.put('groups', g);
+      }
+    }
+    const all = (await DB.all('msgs')).filter(m => m.from === me.uin && m.pending && m.pending.includes(uin)).sort((a, b) => a.ts - b.ts);
+    for (const m of all) { if (!links.get(uin)) break; await deliver(m, uin); }
+  } finally { flushing.delete(uin); }
+}
+
+async function onPayload(link, p) {
+  const uin = link.uin;
+  if (!p || typeof p !== 'object') return;
+  switch (p.t) {
+    case 'ack': return onAck(uin, p.id);
+    case 'm': case 'f': return onIncoming(link, p);
+    case 'fc': return onChunk(link, p);
+    case 'gi': return onGroupInvite(uin, p);
+    case 'gl': return onGroupLeave(uin, p);
+  }
+}
+
+async function onAck(uin, id) {
+  const m = typeof id === 'string' && await DB.get('msgs', id);
+  if (!m || m.from !== me.uin || !m.pending) return;
+  m.pending = m.pending.filter(u => u !== uin);
+  await DB.put('msgs', m);
+  if (cur === m.chat) renderChat();
+}
+
+function chatFor(uin, gid) {
+  if (!gid) return 'u:' + uin;
+  const g = groups.get(gid);
+  return g && g.members.includes(uin) ? 'g:' + gid : null;
+}
+
+async function onIncoming(link, p) {
+  const uin = link.uin;
+  if (typeof p.id !== 'string' || p.id.length > 40) return;
+  if (await DB.get('msgs', p.id)) return sendTo(uin, {t: 'ack', id: p.id});
+  const chat = chatFor(uin, p.gid);
+  if (!chat) return sendTo(uin, {t: 'ack', id: p.id});
+  const ts = Math.min(+p.ts || Date.now(), Date.now());
+  if (p.t === 'm') {
+    if (typeof p.text !== 'string') return;
+    await saveIncoming({id: p.id, chat, from: uin, ts, text: p.text.slice(0, 8000), pending: []});
+    return sendTo(uin, {t: 'ack', id: p.id});
+  }
+  if (!Number.isInteger(p.n) || p.n < 0 || p.n > Math.ceil(MAX_FILE / CHUNK) + 1 || !(p.size <= MAX_FILE)) return;
+  link.files[p.id] = {chat, ts, name: String(p.name || 'file').slice(0, 120), mime: String(p.mime || ''), n: p.n, parts: [], got: 0, voice: !!p.voice};
+  if (p.n === 0) await finishFile(link, p.id);
+}
+async function onChunk(link, p) {
+  const f = link.files[p.id];
+  if (!f || !Number.isInteger(p.i) || p.i < 0 || p.i >= f.n || f.parts[p.i] || typeof p.d !== 'string') return;
+  f.parts[p.i] = unb64(p.d); f.got++;
+  if (f.got === f.n) await finishFile(link, p.id);
+}
+async function finishFile(link, id) {
+  const f = link.files[id]; delete link.files[id];
+  const media = /^(image|audio|video)\//.test(f.mime);
+  const blob = new Blob(f.parts, {type: media ? f.mime : 'application/octet-stream'});
+  await saveIncoming({id, chat: f.chat, from: link.uin, ts: f.ts, file: {name: f.name, mime: blob.type, size: blob.size, blob, voice: f.voice}, pending: []});
+  sendTo(link.uin, {t: 'ack', id});
+}
+async function saveIncoming(m) {
+  await DB.put('msgs', m);
+  const looking = cur === m.chat && !document.hidden;
+  bump(m.chat, m.file ? (m.file.voice ? '🎤 Голосовое' : '📎 ' + m.file.name) : m.text, !looking);
+  if (cur === m.chat) renderChat();
+  renderList();
+  const c = contacts.get(m.from);
+  if (document.hidden && c && c.status === 'ok' && window.Notification && Notification.permission === 'granted') {
+    try { new Notification(c.nick, {body: m.file ? '📎 Файл' : m.text.slice(0, 100)}); } catch {}
+  }
+}
+
+const saveMeta = () => DB.put('kv', meta, 'meta');
+function bump(chat, last, unread) {
+  const m = meta[chat] || (meta[chat] = {});
+  m.last = String(last || '').slice(0, 80); m.ts = Date.now();
+  if (unread) m.unread = (m.unread || 0) + 1;
+  saveMeta();
+}
+
+/* ============ ГРУППЫ ============ */
+async function onGroupInvite(uin, p) {
+  const c = contacts.get(uin);
+  if (!c || c.status !== 'ok' || typeof p.gid !== 'string' || p.gid.length > 40 || !Array.isArray(p.members)) return;
+  const members = [...new Set(p.members.map(Number).filter(n => Number.isInteger(n) && n >= 100000000 && n <= 999999999))].slice(0, 30);
+  if (!members.includes(me.uin) || !members.includes(uin)) return;
+  const old = groups.get(p.gid); if (old && old.owner !== uin) return;
+  const g = {gid: p.gid, name: String(p.name || 'Группа').slice(0, 40), members, owner: uin, inv: []};
+  groups.set(g.gid, g); await DB.put('groups', g);
+  for (const u of members) if (u !== me.uin && !contacts.get(u)) {
+    const nc = {uin: u, nick: 'UIN ' + u, status: 'ok', added: Date.now()}; contacts.set(u, nc); await DB.put('contacts', nc);
+  }
+  if (!old) toast('Вас добавили в группу «' + g.name + '»');
+  renderAll(); members.forEach(connectTo);
+}
+async function onGroupLeave(uin, p) {
+  const g = groups.get(p.gid); if (!g || !g.members.includes(uin)) return;
+  g.members = g.members.filter(u => u !== uin); await DB.put('groups', g); renderAll();
+}
+async function createGroup(name, uins) {
+  const g = {gid: uid(), name: name.slice(0, 40), members: [me.uin, ...uins], owner: me.uin, inv: uins.slice()};
+  groups.set(g.gid, g); await DB.put('groups', g);
+  uins.forEach(u => { connectTo(u); flush(u); });
+  renderAll(); openChat('g:' + g.gid);
+}
+async function leaveGroup(gid) {
+  const g = groups.get(gid); if (!g) return;
+  for (const u of g.members) if (u !== me.uin) sendTo(u, {t: 'gl', gid});
+  await deleteChatMessages('g:' + gid);
+  groups.delete(gid); await DB.del('groups', gid); delete meta['g:' + gid]; saveMeta();
+  closeSheet(); if (cur) history.back(); else renderAll();
+}
+async function deleteChatMessages(chat) { for (const m of await DB.byChat(chat)) await DB.del('msgs', m.id); }
+
+/* ============ КОНТАКТЫ ============ */
+async function addContact(u) {
+  let c = contacts.get(u);
+  if (c) c.status = 'ok'; else c = {uin: u, nick: 'UIN ' + u, status: 'ok', added: Date.now()};
+  contacts.set(u, c); await DB.put('contacts', c);
+  manual.add(u); dialing.delete(u); connectTo(u); renderAll(); flush(u);
+  toast('Контакт добавлен. Он увидит ваш запрос, когда будет в сети.');
+}
+async function setStatus(u, st) {
+  const c = contacts.get(u); if (!c) return;
+  c.status = st; await DB.put('contacts', c);
+  if (st === 'blocked') { const l = links.get(u); if (l) l.conn.close(); }
+  if (st === 'ok') { connectTo(u); flush(u); }
+  renderAll();
+}
+async function removeContact(u) {
+  const l = links.get(u); if (l) l.conn.close();
+  await deleteChatMessages('u:' + u);
+  contacts.delete(u); await DB.del('contacts', u); delete meta['u:' + u]; saveMeta();
+  closeSheet(); if (cur) history.back(); else renderAll();
+}
+const nameOf = u => (contacts.get(u) && contacts.get(u).nick) || 'UIN ' + u;
+function chatName(chat) {
+  if (chat === 'ai') return '🤖 AI-ассистент';
+  if (chat.startsWith('u:')) return nameOf(+chat.slice(2));
+  const g = groups.get(chat.slice(2)); return g ? '👥 ' + g.name : 'Группа';
+}
+
+/* ============ ИНТЕРФЕЙС: СПИСОК ============ */
+function renderStatus() { $('#dot').classList.toggle('on', !!(peer && peer.open && !peer.disconnected)); }
+function renderAll() { renderStatus(); renderList(); if (cur) renderChatHeader(); }
+
+function rowEl(chat, name, online) {
+  const m = meta[chat] || {};
+  return h('div', {class: 'row', onclick: () => openChat(chat)},
+    h('div', {class: 'av'}, (name.replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?').toUpperCase(), online != null && h('i', {class: online ? 'on' : ''})),
+    h('div', {class: 'rb'}, h('b', {}, name), h('span', {}, m.last || ' ')),
+    m.unread ? h('span', {class: 'badge'}, m.unread) : null);
+}
+function renderList() {
+  const box = $('#list'); box.replaceChildren();
+  const byTs = (a, b) => ((meta[b] || {}).ts || 0) - ((meta[a] || {}).ts || 0);
+  box.append(rowEl('ai', '🤖 AI-ассистент'));
+  const reqs = [...contacts.values()].filter(c => c.status === 'request');
+  if (reqs.length) { box.append(h('div', {class: 'sec'}, 'Запросы')); reqs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick + ' · ' + c.uin, links.has(c.uin)))); }
+  const gs = [...groups.values()].sort((a, b) => byTs('g:' + a.gid, 'g:' + b.gid));
+  if (gs.length) { box.append(h('div', {class: 'sec'}, 'Группы')); gs.forEach(g => box.append(rowEl('g:' + g.gid, '👥 ' + g.name))); }
+  const cs = [...contacts.values()].filter(c => c.status === 'ok').sort((a, b) => byTs('u:' + a.uin, 'u:' + b.uin) || a.nick.localeCompare(b.nick));
+  box.append(h('div', {class: 'sec'}, 'Контакты'));
+  if (!cs.length) box.append(h('p', {class: 'mut', style: 'padding:6px 14px'}, 'Пока пусто. Нажмите ＋ и введите UIN друга. Свой UIN: ' + me.uin));
+  cs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick, links.has(c.uin))));
+}
+
+/* ============ ИНТЕРФЕЙС: ЧАТ ============ */
+function openChat(chat) {
+  cur = chat; if (meta[chat]) { meta[chat].unread = 0; saveMeta(); }
+  $('#main').classList.add('hidden'); $('#chat').classList.remove('hidden');
+  const isAI = chat === 'ai', isU = chat.startsWith('u:');
+  $('#bAudio').classList.toggle('hidden', !isU); $('#bVideo').classList.toggle('hidden', !isU);
+  $('#bAtt').classList.toggle('hidden', isAI); $('#bMic').classList.toggle('hidden', isAI);
+  renderChatHeader(); renderChat(); history.pushState({chat: 1}, '');
+  if (isU) connectTo(+chat.slice(2));
+  if (chat.startsWith('g:')) recipients(chat).forEach(connectTo);
+}
+function closeChat() {
+  cur = null; revoke(); $('#chat').classList.add('hidden'); $('#main').classList.remove('hidden'); renderList();
+}
+window.addEventListener('popstate', () => { if (!$('#modal').classList.contains('hidden')) closeSheet(); if (cur) closeChat(); });
+function renderChatHeader() {
+  if (!cur) return;
+  let sub = '';
+  if (cur === 'ai') sub = 'работает через ваш API-ключ';
+  else if (cur.startsWith('u:')) sub = links.has(+cur.slice(2)) ? 'в сети (P2P)' : 'не в сети';
+  else { const g = groups.get(cur.slice(2)); sub = g ? g.members.length + ' участн.' : ''; }
+  $('#ctitle').replaceChildren(h('b', {}, chatName(cur)), h('small', {}, sub));
+  const b = $('#banner');
+  if (cur.startsWith('u:')) {
+    const c = contacts.get(+cur.slice(2));
+    if (c && c.status === 'request') {
+      b.replaceChildren('Этот пользователь хочет с вами общаться.',
+        h('button', {class: 'btn sm', onclick: () => setStatus(c.uin, 'ok')}, 'Принять'),
+        h('button', {class: 'btn sm red', onclick: () => { setStatus(c.uin, 'blocked'); history.back(); }}, 'Заблокировать'));
+      return;
+    }
+  }
+  b.replaceChildren();
+}
+function revoke() { objUrls.forEach(u => URL.revokeObjectURL(u)); objUrls = []; }
+async function renderChat() {
+  if (!cur) return;
+  const chat = cur;
+  const msgs = (await DB.byChat(chat)).sort((a, b) => a.ts - b.ts);
+  if (chat !== cur) return;
+  revoke();
+  const box = $('#msgs');
+  box.replaceChildren(...msgs.map(bubble));
+  box.scrollTop = box.scrollHeight;
+}
+function bubble(m) {
+  const mine = m.from === me.uin;
+  const el = h('div', {class: 'b ' + (mine ? 'me' : 'them')});
+  if (!mine && m.chat.startsWith('g:')) el.append(h('div', {class: 'who'}, m.from === 'ai' ? 'AI' : nameOf(m.from)));
+  if (m.file) {
+    const url = URL.createObjectURL(m.file.blob); objUrls.push(url);
+    const t = m.file.mime || '';
+    if (t.startsWith('image/')) el.append(h('a', {href: url, target: '_blank'}, h('img', {src: url})));
+    else if (t.startsWith('audio/')) el.append(h('audio', {controls: '', src: url}));
+    else if (t.startsWith('video/')) el.append(h('video', {controls: '', src: url, playsinline: ''}));
+    else el.append(h('a', {href: url, download: m.file.name}, '📎 ' + m.file.name + ' (' + Math.ceil(m.file.size / 1024) + ' КБ)'));
+  } else el.append(h('div', {class: 't'}, m.text));
+  const time = new Date(m.ts).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  const st = mine && m.chat !== 'ai' ? (m.pending && m.pending.length ? ' ⏳' : ' ✓✓') : '';
+  el.append(h('div', {class: 'ft'}, time + st));
+  return el;
+}
+
+/* ============ ВВОД ============ */
+$('#bBack').onclick = () => history.back();
+$('#bAdd').onclick = addSheet; $('#bGrp').onclick = groupSheet; $('#bSet').onclick = settingsSheet;
+$('#ctitle').onclick = () => { if (cur && cur.startsWith('u:')) contactSheet(+cur.slice(2)); else if (cur && cur.startsWith('g:')) groupInfoSheet(cur.slice(2)); };
+$('#bAtt').onclick = () => $('#file').click();
+$('#file').onchange = e => { for (const f of e.target.files) sendFile(f); e.target.value = ''; };
+$('#bSend').onclick = sendText;
+$('#txt').addEventListener('input', e => { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'; });
+$('#txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); sendText(); } });
+$('#bAudio').onclick = () => startCall(+cur.slice(2), false);
+$('#bVideo').onclick = () => startCall(+cur.slice(2), true);
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeSheet(); });
+
+function sendText() {
+  const t = $('#txt').value.trim(); if (!t || !cur) return;
+  $('#txt').value = ''; $('#txt').style.height = 'auto';
+  if (cur === 'ai') sendAI(t); else sendMessage(cur, {text: t});
+}
+function sendFile(f) {
+  if (f.size > MAX_FILE) return toast('Файл больше 10 МБ');
+  sendMessage(cur, {file: {name: f.name, mime: f.type || 'application/octet-stream', size: f.size, blob: f}});
+}
+
+let rec = null;
+$('#bMic').onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  let s; try { s = await navigator.mediaDevices.getUserMedia({audio: true}); } catch { return toast('Нет доступа к микрофону'); }
+  if (!window.MediaRecorder) { s.getTracks().forEach(t => t.stop()); return toast('Запись не поддерживается'); }
+  const chunks = [], chat = cur;
+  rec = new MediaRecorder(s);
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    const type = (rec.mimeType || 'audio/webm').split(';')[0];
+    s.getTracks().forEach(t => t.stop()); rec = null; $('#bMic').classList.remove('rec');
+    const blob = new Blob(chunks, {type});
+    if (blob.size) sendMessage(chat, {file: {name: 'voice-' + Date.now() + (type.includes('mp4') ? '.m4a' : '.webm'), mime: type, size: blob.size, blob, voice: true}});
+  };
+  rec.start(); $('#bMic').classList.add('rec'); toast('Идёт запись — нажмите 🎤 ещё раз, чтобы отправить');
+};
+
+/* ============ ЗВОНКИ (WebRTC) ============ */
+let call = null, lstream = null, incoming = null;
+function gum(video) { return navigator.mediaDevices.getUserMedia({audio: true, video: video ? {facingMode: 'user'} : false}); }
+async function startCall(uin, video) {
+  if (call || incoming) return;
+  if (!links.has(uin)) return toast('Контакт не в сети');
+  try { lstream = await gum(video); } catch { return toast('Нет доступа к микрофону/камере'); }
+  bindCall(peer.call(PID(uin), lstream, {metadata: {video}}), uin, video, 'Вызываем…');
+}
+function onCall(c) {
+  const uin = uinOf(c.peer), ct = contacts.get(uin);
+  if (!ct || ct.status !== 'ok' || call || incoming) { c.close(); return; }
+  incoming = c; const video = !!(c.metadata && c.metadata.video);
+  showCall(ct.nick + (video ? ' · видеозвонок' : ' · звонок'), video, false);
+  setBtns([cbtn('✖', 'r', () => { c.close(); endCall(); }), cbtn('📞', 'g', async () => {
+    try { lstream = await gum(video); } catch { c.close(); endCall(); return toast('Нет доступа к микрофону/камере'); }
+    incoming = null; c.answer(lstream); bindCall(c, uin, video, 'Соединяем…');
+  })]);
+}
+function bindCall(c, uin, video, info) {
+  call = c; showCall(nameOf(uin) + ' — ' + info, video, true);
+  c.on('stream', s => { $('#rv').srcObject = s; $('#cinfo').textContent = nameOf(uin) + ' — в разговоре'; });
+  c.on('close', endCall); c.on('error', endCall);
+}
+function showCall(info, video, active) {
+  $('#call').classList.remove('hidden'); $('#cinfo').textContent = info;
+  $('#lv').classList.toggle('hidden', !video); $('#lv').srcObject = lstream;
+  if (active) {
+    const mic = cbtn('🎙', '', () => { const t = lstream.getAudioTracks()[0]; t.enabled = !t.enabled; mic.classList.toggle('off', !t.enabled); });
+    const btns = [mic];
+    if (video) { const cam = cbtn('📷', '', () => { const t = lstream.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; cam.classList.toggle('off', !t.enabled); } }); btns.push(cam); }
+    btns.push(cbtn('✖', 'r', () => { if (call) call.close(); endCall(); }));
+    setBtns(btns);
+  }
+}
+const cbtn = (t, cls, fn) => h('button', {class: 'cb ' + cls, onclick: fn}, t);
+const setBtns = arr => $('#cbtns').replaceChildren(...arr);
+function endCall() {
+  try { call && call.close(); } catch {}
+  call = null; incoming = null;
+  if (lstream) { lstream.getTracks().forEach(t => t.stop()); lstream = null; }
+  $('#rv').srcObject = null; $('#lv').srcObject = null; $('#call').classList.add('hidden');
+}
+
+/* ============ AI-АССИСТЕНТ ============ */
+async function getApiKey() { const o = await DB.get('kv', 'apikey'); if (!o) return ''; try { return dec.decode(await aesDec(me.vk, o)); } catch { return ''; } }
+async function getModel() { return ((await DB.get('kv', 'cfg')) || {}).model || DEFAULT_MODEL; }
+async function sendAI(text) {
+  await DB.put('msgs', {id: uid(), chat: 'ai', from: me.uin, ts: Date.now(), text, pending: []});
+  bump('ai', text, false); renderChat();
+  $('#banner').textContent = 'AI печатает…';
+  try {
+    const key = await getApiKey(); if (!key) throw new Error('Добавьте API-ключ в настройках ⚙');
+    let hist = (await DB.byChat('ai')).sort((a, b) => a.ts - b.ts).slice(-20).map(m => ({role: m.from === 'ai' ? 'assistant' : 'user', content: m.text}));
+    while (hist.length && hist[0].role !== 'user') hist.shift();
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'},
+      body: JSON.stringify({model: await getModel(), max_tokens: 1024, system: 'Ты дружелюбный ассистент внутри мессенджера. Отвечай кратко и по делу, на языке пользователя.', messages: hist})
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error((j.error && j.error.message) || 'Ошибка ' + r.status);
+    const reply = j.content.map(b => b.text || '').join('').trim();
+    await DB.put('msgs', {id: uid(), chat: 'ai', from: 'ai', ts: Date.now(), text: reply, pending: []});
+    bump('ai', reply, false);
+  } catch (e) { toast('AI: ' + e.message); }
+  renderChatHeader(); renderChat(); renderList();
+}
+
+/* ============ ОКНА ============ */
+function sheet(title, ...nodes) {
+  $('#sheet').replaceChildren(h('div', {class: 'sh-t'}, title, h('button', {class: 'ib', onclick: closeSheet}, '✕')), ...nodes);
+  $('#modal').classList.remove('hidden');
+}
+function closeSheet() { $('#modal').classList.add('hidden'); }
+
+function addSheet() {
+  const inp = h('input', {type: 'text', inputmode: 'numeric', maxlength: '9', placeholder: 'UIN (9 цифр)'});
+  const go = () => {
+    const v = inp.value.trim();
+    if (!/^\d{9}$/.test(v) || +v === me.uin) return toast('Неверный UIN');
+    addContact(+v); closeSheet();
+  };
+  sheet('Добавить контакт', inp, h('button', {class: 'btn', onclick: go}, 'Добавить'),
+    h('p', {class: 'mut'}, 'Ваш UIN: ' + me.uin), h('button', {class: 'btn sec2', onclick: () => {
+      const t = 'Мой UIN в UIN P2P: ' + me.uin;
+      if (navigator.share) navigator.share({text: t}).catch(() => {}); else navigator.clipboard.writeText(t).then(() => toast('Скопировано'));
+    }}, 'Поделиться своим UIN'));
+}
+function groupSheet() {
+  const name = h('input', {type: 'text', placeholder: 'Название группы', maxlength: '40'});
+  const list = [...contacts.values()].filter(c => c.status === 'ok');
+  const boxes = list.map(c => { const cb = h('input', {type: 'checkbox'}); return [c, cb]; });
+  sheet('Новая группа', name,
+    list.length ? boxes.map(([c, cb]) => h('label', {class: 'chk'}, cb, c.nick + ' · ' + c.uin)) : h('p', {class: 'mut'}, 'Сначала добавьте контакты.'),
+    h('button', {class: 'btn', onclick: () => {
+      const sel = boxes.filter(([, cb]) => cb.checked).map(([c]) => c.uin);
+      if (!name.value.trim() || !sel.length) return toast('Нужно название и хотя бы один участник');
+      closeSheet(); createGroup(name.value.trim(), sel);
+    }}, 'Создать'));
+}
+function contactSheet(u) {
+  const c = contacts.get(u); if (!c) return;
+  sheet(c.nick, h('p', {class: 'mut'}, 'UIN ' + u),
+    h('p', {class: 'mut'}, 'Отпечаток ключа (сверьте с другом другим каналом):'), h('div', {class: 'mono'}, c.fp || 'будет известен после первого соединения'),
+    h('button', {class: 'btn red', onclick: () => { if (confirm('Заблокировать?')) { closeSheet(); setStatus(u, 'blocked'); history.back(); } }}, 'Заблокировать'),
+    h('button', {class: 'btn sec2', onclick: () => { if (confirm('Удалить контакт и переписку?')) removeContact(u); }}, 'Удалить контакт и переписку'));
+}
+function groupInfoSheet(gid) {
+  const g = groups.get(gid); if (!g) return;
+  sheet(g.name, ...g.members.map(u => h('div', {}, u === me.uin ? 'Вы · ' + u : nameOf(u) + ' · ' + u)),
+    h('button', {class: 'btn red', onclick: () => { if (confirm('Покинуть группу и удалить переписку?')) leaveGroup(gid); }}, 'Покинуть группу'));
+}
+async function settingsSheet() {
+  const key = h('input', {type: 'password', placeholder: (await getApiKey()) ? 'Ключ сохранён (введите новый, чтобы заменить)' : 'API-ключ Anthropic (sk-ant-…)'});
+  const model = h('input', {type: 'text', value: await getModel()});
+  const blocked = [...contacts.values()].filter(c => c.status === 'blocked');
+  sheet('Настройки',
+    h('p', {class: 'mut'}, 'Ник: ' + me.nick), h('p', {}, 'Ваш UIN: ', h('b', {}, String(me.uin))),
+    h('p', {class: 'mut'}, 'Отпечаток вашего ключа:'), h('div', {class: 'mono'}, me.fp),
+    h('hr'), h('b', {}, 'AI-ассистент'),
+    h('p', {class: 'mut'}, 'Ключ хранится зашифрованным на этом устройстве и отправляется только на api.anthropic.com.'),
+    key, model,
+    h('button', {class: 'btn', onclick: async () => {
+      if (key.value.trim()) await DB.put('kv', await aesEnc(me.vk, enc.encode(key.value.trim())), 'apikey');
+      await DB.put('kv', {model: model.value.trim() || DEFAULT_MODEL}, 'cfg'); closeSheet(); toast('Сохранено');
+    }}, 'Сохранить'),
+    blocked.length ? [h('hr'), h('b', {}, 'Заблокированные'), blocked.map(c => h('div', {class: 'chk'}, c.nick + ' · ' + c.uin, h('button', {class: 'btn sm', onclick: () => { setStatus(c.uin, 'ok'); closeSheet(); }}, 'Разблокировать')))] : null,
+    h('hr'),
+    h('button', {class: 'btn sec2', onclick: () => { peer.destroy(); location.reload(); }}, 'Выйти'),
+    h('button', {class: 'btn red', onclick: () => { if (confirm('Удалить аккаунт, ключи и всю переписку с этого устройства?')) wipeAll(true); }}, 'Удалить аккаунт с устройства'));
+}
+</script>
+</body>
+</html>

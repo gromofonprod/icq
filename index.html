@@ -74,6 +74,15 @@ input[type=text],input[type=password],input[type=search],input:not([type]){width
 .cbtns{position:relative;z-index:2;display:flex;gap:18px;margin-bottom:calc(36px + env(safe-area-inset-bottom))}
 .cb{width:62px;height:62px;border-radius:50%;border:0;font-size:26px;background:#fff3;color:#fff}
 .cb.r{background:#e53935}.cb.g{background:#2e9e56}.cb.off{background:#fff;color:#000}
+.av i.on.away{background:#f0b429}.av i.on.dnd{background:#d64545}
+#emo{background:var(--card);border-top:1px solid var(--bd);height:230px;display:flex;flex-direction:column}
+.etabs{display:flex;border-bottom:1px solid var(--bd)}
+.et{flex:1;border:0;background:none;font-size:22px;padding:6px 0;cursor:pointer;border-bottom:3px solid transparent}
+.et.act{border-bottom-color:var(--acc)}
+.egrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));padding:4px;align-content:start}
+.eb{border:0;background:none;font-size:26px;padding:4px;cursor:pointer;border-radius:8px}
+.eb:active{background:var(--bg)}
+#bSt{font-size:16px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;z-index:99;max-width:90%;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
 #toast.show{opacity:1}
 </style>
@@ -84,6 +93,7 @@ input[type=text],input[type=password],input[type=search],input:not([type]){width
 <div id="main" class="screen hidden">
   <header class="bar">
     <div class="grow"><b id="mnick"></b><small id="muin"></small></div>
+    <button id="bSt" class="ib" title="Мой статус">🟢</button>
     <span id="dot" class="dot" title="Связь с сетью"></span>
     <button id="bSet" class="ib">⚙</button>
   </header>
@@ -103,7 +113,9 @@ input[type=text],input[type=password],input[type=search],input:not([type]){width
   </header>
   <div id="banner"></div>
   <div id="msgs"></div>
+  <div id="emo" class="hidden"></div>
   <div class="inp">
+    <button id="bEmo" class="ib">😊</button>
     <button id="bAtt" class="ib">📎</button>
     <textarea id="txt" rows="1" placeholder="Сообщение"></textarea>
     <button id="bMic" class="ib">🎤</button>
@@ -232,6 +244,35 @@ async function fp(jwk) {
 
 /* ============ СОСТОЯНИЕ ============ */
 let me = null, peer = null, cur = null, meta = {};
+let prefs = {sound: true, status: 'online', stext: ''};
+const peerSt = new Map(), typing = new Map();
+const ST = {online: ['🟢', 'В сети'], away: ['🟡', 'Отошёл'], dnd: ['⛔', 'Не беспокоить'], invisible: ['⚫', 'Невидимка']};
+const isOn = u => links.has(u) && (peerSt.get(u) || {}).s !== 'invisible';
+const stLabel = u => { const s = peerSt.get(u) || {s: 'online', x: ''}; return ST[s.s][0] + ' ' + ST[s.s][1] + (s.x ? ' · ' + s.x : ''); };
+const typers = chat => [...typing].filter(([k, t]) => k.startsWith(chat + '|') && t > Date.now()).map(([k]) => +k.split('|')[1]);
+
+/* Фирменные звуки (синтезируются, без файлов) */
+const Snd = (() => {
+  let ctx;
+  const get = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch {} return ctx; };
+  const tone = (f, t0, d, vol, type) => {
+    const c = get(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), s = c.currentTime + t0;
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, s + d);
+    o.connect(g); g.connect(c.destination); o.start(s); o.stop(s + d + 0.03);
+  };
+  const ok = () => prefs.sound && prefs.status !== 'dnd';
+  let lastOn = 0;
+  return {
+    unlock: get,
+    send() { if (!ok()) return; tone(660, 0, .08, .10); tone(990, .07, .12, .09); },
+    recv() { if (!ok()) return; tone(740, 0, .13, .22, 'triangle'); tone(554, .15, .26, .22, 'triangle'); }, // «ух-ох» в духе ICQ
+    online() { if (!ok() || Date.now() - lastOn < 1500) return; lastOn = Date.now(); tone(523, 0, .10, .12); tone(659, .09, .10, .12); tone(784, .18, .22, .12); }
+  };
+})();
+document.addEventListener('pointerdown', () => Snd.unlock(), {once: true});
+document.addEventListener('keydown', () => Snd.unlock(), {once: true});
 const links = new Map(), contacts = new Map(), groups = new Map();
 const dialing = new Map(), manual = new Set(), inflight = new Set(), flushing = new Set();
 let objUrls = [];
@@ -332,6 +373,8 @@ async function enterApp(prof, priv, vk, p) {
   (await DB.all('contacts')).forEach(c => contacts.set(c.uin, c));
   (await DB.all('groups')).forEach(g => groups.set(g.gid, g));
   meta = (await DB.get('kv', 'meta')) || {};
+  prefs = Object.assign({sound: true, status: 'online', stext: ''}, await DB.get('kv', 'prefs'));
+  if (!ST[prefs.status]) prefs.status = 'online';
   peer.on('connection', setupConn);
   peer.on('call', onCall);
   peer.on('open', renderStatus);
@@ -345,7 +388,7 @@ async function enterApp(prof, priv, vk, p) {
     console.warn('peer', e.type, e.message);
   });
   $('#auth').classList.add('hidden'); $('#main').classList.remove('hidden');
-  $('#mnick').textContent = me.nick; $('#muin').textContent = 'UIN ' + me.uin;
+  $('#mnick').textContent = me.nick; $('#muin').textContent = 'UIN ' + me.uin; renderSt();
   renderAll();
   contacts.forEach(c => c.status === 'ok' && connectTo(c.uin));
   setInterval(tick, 20000);
@@ -374,7 +417,7 @@ function setupConn(conn) {
   const hello = () => { try { conn.send({t: 'hello', uin: me.uin, nick: me.nick, pub: me.pub}); } catch {} };
   if (conn.open) hello(); else conn.on('open', hello);
   conn.on('data', d => { link.q = link.q.then(() => onData(link, d)).catch(e => console.warn(e)); });
-  const gone = () => { if (links.get(uin) === link) { links.delete(uin); renderAll(); } };
+  const gone = () => { if (links.get(uin) === link) { links.delete(uin); peerSt.delete(uin); renderAll(); } };
   conn.on('close', gone); conn.on('error', gone);
 }
 
@@ -405,6 +448,7 @@ async function onHello(link, d) {
     old.conn.close();
   }
   link.ready = true; links.set(uin, link);
+  sendTo(uin, {t: 'st', s: prefs.status, x: prefs.stext});
   renderAll(); flush(uin);
 }
 
@@ -427,6 +471,7 @@ async function sendMessage(chat, body) {
   await DB.put('msgs', m);
   bump(chat, m.file ? '📎 ' + m.file.name : m.text, false);
   renderChat(); renderList();
+  Snd.send();
   for (const u of rc) deliver(m, u);
 }
 
@@ -471,6 +516,8 @@ async function onPayload(link, p) {
     case 'fc': return onChunk(link, p);
     case 'gi': return onGroupInvite(uin, p);
     case 'gl': return onGroupLeave(uin, p);
+    case 'st': return onStatus(uin, p);
+    case 'ty': return onTyping(uin, p);
   }
 }
 
@@ -519,12 +566,14 @@ async function finishFile(link, id) {
 }
 async function saveIncoming(m) {
   await DB.put('msgs', m);
+  typing.delete(m.chat + '|' + m.from);
+  Snd.recv();
   const looking = cur === m.chat && !document.hidden;
   bump(m.chat, m.file ? (m.file.voice ? '🎤 Голосовое' : '📎 ' + m.file.name) : m.text, !looking);
   if (cur === m.chat) renderChat();
   renderList();
   const c = contacts.get(m.from);
-  if (document.hidden && c && c.status === 'ok' && window.Notification && Notification.permission === 'granted') {
+  if (document.hidden && c && c.status === 'ok' && prefs.status !== 'dnd' && window.Notification && Notification.permission === 'granted') {
     try { new Notification(c.nick, {body: m.file ? '📎 Файл' : m.text.slice(0, 100)}); } catch {}
   }
 }
@@ -606,7 +655,7 @@ function renderAll() { renderStatus(); renderList(); if (cur) renderChatHeader()
 function rowEl(chat, name, online) {
   const m = meta[chat] || {};
   return h('div', {class: 'row', onclick: () => openChat(chat)},
-    h('div', {class: 'av'}, (name.replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?').toUpperCase(), online != null && h('i', {class: online ? 'on' : ''})),
+    h('div', {class: 'av'}, (name.replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?').toUpperCase(), online != null && h('i', {class: online ? 'on ' + ((chat.startsWith('u:') && (peerSt.get(+chat.slice(2)) || {}).s) || '') : ''})),
     h('div', {class: 'rb'}, h('b', {}, name), h('span', {}, m.last || ' ')),
     m.unread ? h('span', {class: 'badge'}, m.unread) : null);
 }
@@ -615,13 +664,13 @@ function renderList() {
   const byTs = (a, b) => ((meta[b] || {}).ts || 0) - ((meta[a] || {}).ts || 0);
   box.append(rowEl('ai', '🤖 AI-ассистент'));
   const reqs = [...contacts.values()].filter(c => c.status === 'request');
-  if (reqs.length) { box.append(h('div', {class: 'sec'}, 'Запросы')); reqs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick + ' · ' + c.uin, links.has(c.uin)))); }
+  if (reqs.length) { box.append(h('div', {class: 'sec'}, 'Запросы')); reqs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick + ' · ' + c.uin, isOn(c.uin)))); }
   const gs = [...groups.values()].sort((a, b) => byTs('g:' + a.gid, 'g:' + b.gid));
   if (gs.length) { box.append(h('div', {class: 'sec'}, 'Группы')); gs.forEach(g => box.append(rowEl('g:' + g.gid, '👥 ' + g.name))); }
   const cs = [...contacts.values()].filter(c => c.status === 'ok').sort((a, b) => byTs('u:' + a.uin, 'u:' + b.uin) || a.nick.localeCompare(b.nick));
   box.append(h('div', {class: 'sec'}, 'Контакты'));
   if (!cs.length) box.append(h('p', {class: 'mut', style: 'padding:6px 14px'}, 'Пока пусто. Нажмите ＋ и введите UIN друга. Свой UIN: ' + me.uin));
-  cs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick, links.has(c.uin))));
+  cs.forEach(c => box.append(rowEl('u:' + c.uin, c.nick, isOn(c.uin))));
 }
 
 /* ============ ИНТЕРФЕЙС: ЧАТ ============ */
@@ -636,15 +685,15 @@ function openChat(chat) {
   if (chat.startsWith('g:')) recipients(chat).forEach(connectTo);
 }
 function closeChat() {
-  cur = null; revoke(); $('#chat').classList.add('hidden'); $('#main').classList.remove('hidden'); renderList();
+  cur = null; revoke(); $('#emo').classList.add('hidden'); $('#chat').classList.add('hidden'); $('#main').classList.remove('hidden'); renderList();
 }
 window.addEventListener('popstate', () => { if (!$('#modal').classList.contains('hidden')) closeSheet(); if (cur) closeChat(); });
 function renderChatHeader() {
   if (!cur) return;
   let sub = '';
   if (cur === 'ai') sub = 'работает через ваш API-ключ';
-  else if (cur.startsWith('u:')) sub = links.has(+cur.slice(2)) ? 'в сети (P2P)' : 'не в сети';
-  else { const g = groups.get(cur.slice(2)); sub = g ? g.members.length + ' участн.' : ''; }
+  else if (cur.startsWith('u:')) { const u = +cur.slice(2); sub = typers(cur).length ? 'печатает…' : isOn(u) ? stLabel(u) : 'не в сети'; }
+  else { const g = groups.get(cur.slice(2)), ty = typers(cur).map(nameOf); sub = ty.length ? ty.join(', ') + ' печатает…' : g ? g.members.length + ' участн.' : ''; }
   $('#ctitle').replaceChildren(h('b', {}, chatName(cur)), h('small', {}, sub));
   const b = $('#banner');
   if (cur.startsWith('u:')) {
@@ -689,7 +738,7 @@ function bubble(m) {
 
 /* ============ ВВОД ============ */
 $('#bBack').onclick = () => history.back();
-$('#bAdd').onclick = addSheet; $('#bGrp').onclick = groupSheet; $('#bSet').onclick = settingsSheet;
+$('#bAdd').onclick = addSheet; $('#bGrp').onclick = groupSheet; $('#bSet').onclick = settingsSheet; $('#bSt').onclick = statusSheet;
 $('#ctitle').onclick = () => { if (cur && cur.startsWith('u:')) contactSheet(+cur.slice(2)); else if (cur && cur.startsWith('g:')) groupInfoSheet(cur.slice(2)); };
 $('#bAtt').onclick = () => $('#file').click();
 $('#file').onchange = e => { for (const f of e.target.files) sendFile(f); e.target.value = ''; };
@@ -776,7 +825,7 @@ async function getApiKey() { const o = await DB.get('kv', 'apikey'); if (!o) ret
 async function getModel() { return ((await DB.get('kv', 'cfg')) || {}).model || DEFAULT_MODEL; }
 async function sendAI(text) {
   await DB.put('msgs', {id: uid(), chat: 'ai', from: me.uin, ts: Date.now(), text, pending: []});
-  bump('ai', text, false); renderChat();
+  bump('ai', text, false); renderChat(); Snd.send();
   $('#banner').textContent = 'AI печатает…';
   try {
     const key = await getApiKey(); if (!key) throw new Error('Добавьте API-ключ в настройках ⚙');
@@ -791,10 +840,78 @@ async function sendAI(text) {
     if (!r.ok) throw new Error((j.error && j.error.message) || 'Ошибка ' + r.status);
     const reply = j.content.map(b => b.text || '').join('').trim();
     await DB.put('msgs', {id: uid(), chat: 'ai', from: 'ai', ts: Date.now(), text: reply, pending: []});
-    bump('ai', reply, false);
+    bump('ai', reply, false); Snd.recv();
   } catch (e) { toast('AI: ' + e.message); }
   renderChatHeader(); renderChat(); renderList();
 }
+
+/* ============ СТАТУСЫ И «ПЕЧАТАЕТ…» ============ */
+function onStatus(uin, p) {
+  const s = ST[p.s] ? p.s : 'online';
+  const was = peerSt.has(uin) && peerSt.get(uin).s !== 'invisible';
+  peerSt.set(uin, {s, x: String(p.x || '').slice(0, 60)});
+  const c = contacts.get(uin);
+  if (!was && s !== 'invisible' && c && c.status === 'ok') { Snd.online(); toast(c.nick + ' в сети'); }
+  renderAll();
+}
+function onTyping(uin, p) {
+  const chat = p.gid ? chatFor(uin, p.gid) : 'u:' + uin;
+  if (!chat) return;
+  typing.set(chat + '|' + uin, Date.now() + 5000);
+  if (cur === chat) renderChatHeader();
+  setTimeout(() => { if (cur === chat) renderChatHeader(); }, 5200);
+}
+let lastTy = 0;
+$('#txt').addEventListener('input', () => {
+  if (!cur || cur === 'ai' || prefs.status === 'invisible' || !$('#txt').value || Date.now() - lastTy < 2500) return;
+  lastTy = Date.now();
+  const gid = cur.startsWith('g:') ? cur.slice(2) : undefined;
+  recipients(cur).forEach(u => sendTo(u, {t: 'ty', gid}));
+});
+function renderSt() { $('#bSt').textContent = ST[prefs.status][0]; }
+const savePrefs = () => DB.put('kv', prefs, 'prefs');
+function statusSheet() {
+  let sel = prefs.status;
+  const txt = h('input', {type: 'text', maxlength: '60', placeholder: 'Статус-сообщение (необязательно)', value: prefs.stext || ''});
+  const snd = h('input', {type: 'checkbox'}); snd.checked = prefs.sound;
+  const btns = Object.entries(ST).map(([k, [ic, nm]]) => { const b = h('button', {class: 'btn sec2', onclick: () => { sel = k; mark(); }}, ic + ' ' + nm); b.dataset.k = k; return b; });
+  const mark = () => btns.forEach(b => b.classList.toggle('sec2', b.dataset.k !== sel));
+  mark();
+  sheet('Мой статус', ...btns, txt,
+    h('label', {class: 'chk'}, snd, 'Звуки уведомлений'),
+    h('p', {class: 'mut'}, 'Невидимка: друзья видят вас «не в сети», но сообщения вы получаете. «Не беспокоить» отключает звуки и уведомления.'),
+    h('button', {class: 'btn', onclick: () => {
+      prefs.status = sel; prefs.stext = txt.value.trim(); prefs.sound = snd.checked;
+      savePrefs(); renderSt(); links.forEach((l, u) => sendTo(u, {t: 'st', s: prefs.status, x: prefs.stext}));
+      closeSheet(); Snd.send();
+    }}, 'Сохранить'));
+}
+
+/* ============ СМАЙЛЫ ============ */
+const EMO = {
+  '😀': '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 😶 😐 😑 😬 🙄 😯 😴 🤤 😷 🤒 🤢 🤮 🥴 😈 💀 🤡 👻 👽 🤖',
+  '👍': '👍 👎 👌 ✌️ 🤞 🤟 🤘 👋 🤚 ✋ 👏 🙌 🤝 🙏 💪 👀 🧠 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💯 🔥 ✨ ⭐ 💥 💫 🎉 🎊 🎁 🏆',
+  '🐶': '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦄 🐝 🦋 🐢 🐍 🐙 🐬 🐳 🌹 🌸 🌻 🌲 🌍',
+  '🍕': '🍎 🍌 🍉 🍓 🍒 🍑 🥑 🍕 🍔 🍟 🌭 🌮 🍿 🍩 🍪 🎂 🍰 🍫 🍬 ☕ 🍺 🍷 🥂',
+  '⚽': '⚽ 🏀 🏈 🎾 🏐 🎱 🎮 🎲 🎯 🎵 🎶 🎤 🎧 🎬 📷 📱 💻 ⌚ 💡 🔑 🚗 ✈️ 🚀 🏠 💰 📌 ✅ ❌ ❓ ❗ ⚠️'
+};
+function insertEmo(e) {
+  const t = $('#txt'), a = t.selectionStart == null ? t.value.length : t.selectionStart, b = t.selectionEnd == null ? a : t.selectionEnd;
+  t.value = t.value.slice(0, a) + e + t.value.slice(b);
+  t.selectionStart = t.selectionEnd = a + e.length;
+  t.dispatchEvent(new Event('input'));
+}
+function buildEmo() {
+  const box = $('#emo'); if (box.firstChild) return;
+  const tabs = h('div', {class: 'etabs'}), grid = h('div', {class: 'egrid'});
+  const show = k => {
+    grid.replaceChildren(...EMO[k].split(' ').map(e => h('button', {class: 'eb', onclick: () => insertEmo(e)}, e)));
+    [...tabs.children].forEach(b => b.classList.toggle('act', b.textContent === k));
+  };
+  Object.keys(EMO).forEach(k => tabs.append(h('button', {class: 'et', onclick: () => show(k)}, k)));
+  box.append(tabs, grid); show(Object.keys(EMO)[0]);
+}
+$('#bEmo').onclick = () => { buildEmo(); $('#emo').classList.toggle('hidden'); };
 
 /* ============ ОКНА ============ */
 function sheet(title, ...nodes) {
